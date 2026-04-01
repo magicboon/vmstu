@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JVM内存模型交互式学习工具</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <main>
+            <div class="control-panel">
+                <div class="panel-header">
+                    <div class="title-section">
+                        <h1>JVM内存模型交互式学习工具</h1>
+                        <p>通过可视化和交互方式深入理解Java虚拟机内存模型</p>
+                    </div>
+                    <button id="helpBtn" class="btn btn-secondary">帮助</button>
+                </div>
+                <div class="panel-controls">
+                    <div class="controls">
+                        <button id="startBtn" class="btn btn-primary">开始演示</button>
+                        <button id="resetBtn" class="btn btn-secondary">重置</button>
+                        <button id="stepBtn" class="btn btn-info">单步执行</button>
+                    </div>
+                    <div class="speed-control">
+                        <label for="speedRange">速度：</label>
+                        <input type="range" id="speedRange" min="1" max="10" value="5">
+                        <span id="speedValue">中速</span>
+                    </div>
+                    <div class="memory-selector">
+                        <label for="memoryType">内存区域：</label>
+                        <select id="memoryType">
+                            <option value="all">全部区域</option>
+                            <option value="heap">堆内存</option>
+                            <option value="method">方法区</option>
+                            <option value="stack">虚拟机栈</option>
+                            <option value="native">本地方法栈</option>
+                            <option value="pc">程序计数器</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="main-content">
+                <div class="left-panel">
+                    <div class="memory-model-container">
+                        <!-- 线程共享区域 -->
+                        <div class="memory-section">
+                            <h2>线程共享区域</h2>
+                            <div class="memory-regions shared-regions">
+                                <!-- 方法区 -->
+                                <div class="memory-region method-area" id="methodArea">
+                                    <div class="region-header">
+                                        <h3>方法区 (Method Area)</h3>
+                                        <div class="region-status">
+                                            <span class="status-indicator normal"></span>
+                                            <span>正常</span>
+                                        </div>
+                                    </div>
+                                    <div class="region-content">
+                                        <div class="method-area-details">
+                                            <div class="method-item" data-tooltip="存储类的结构信息：类名、父类、接口、字段、方法等">类信息</div>
+                                            <div class="method-item" data-tooltip="存储编译期生成的各种字面量和符号引用">常量池</div>
+                                            <div class="method-item">字段数据</div>
+                                            <div class="method-item" data-tooltip="存储类的方法信息">方法数据</div>
+                                            <div class="method-item" data-tooltip="运行时动态生成的常量">运行时常量池</div>
+                                            <div class="method-item" data-tooltip="JIT编译器编译后的本地代码">即时编译器缓存</div>
+                                            <div class="method-item" data-tooltip="JDK8+使用本地内存">元空间 (Metaspace)</div>
+                                            <div class="method-item" data-tooltip="存储静态变量">静态变量</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 堆内存 -->
+                                <div class="memory-region heap-area" id="heapArea">
+                                    <div class="region-header">
+                                        <h3>堆内存 (Heap)</h3>
+                                        <div class="region-status">
+                                            <span class="status-indicator normal"></span>
+                                            <span>正常</span>
+                                        </div>
+                                    </div>
+                                    <div class="region-content">
+                                        <!-- 年轻代 -->
+                                        <div class="sub-region young-generation">
+                                            <h4>年轻代 (Young Generation)</h4>
+                                            <div class="young-subregions">
+                                                <div class="sub-subregion eden" id="edenRegion">
+                                                    <h5>Eden区 <span class="region-info">(80%)</span></h5>
+                                                    <div class="subregion-content" id="edenContent"></div>
+                                                </div>
+                                                <div class="sub-subregion survivor" id="survivorRegion">
+                                                    <h5>Survivor区 <span class="region-info">(20%)</span></h5>
+                                                    <div class="survivor-subregions">
+                                                        <div class="sub-subregion survivor0" id="survivor0Region">
+                                                            <h6>Survivor 0 <span class="region-info">(10%)</span></h6>
+                                                            <div class="subregion-content" id="survivor0Content"></div>
+                                                        </div>
+                                                        <div class="sub-subregion survivor1" id="survivor1Region">
+                                                            <h6>Survivor 1 <span class="region-info">(10%)</span></h6>
+                                                            <div class="subregion-content" id="survivor1Content"></div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        
+                                        <!-- 老年代 -->
+                                        <div class="sub-subregion old-generation" id="oldGeneration">
+                                            <h5>老年代 <span class="region-info">(Old Generation)</span></h5>
+                                            <div class="subregion-content" id="oldContent"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 线程私有区域 -->
+                        <div class="memory-section">
+                            <h2>线程私有区域</h2>
+                            <div class="memory-regions private-regions">
+                                <!-- 虚拟机栈 -->
+                                <div class="memory-region stack-area" id="stackArea">
+                                    <div class="region-header">
+                                        <h3>虚拟机栈 (VM Stack)</h3>
+                                        <div class="region-status">
+                                            <span class="status-indicator normal"></span>
+                                            <span>正常</span>
+                                        </div>
+                                    </div>
+                                    <div class="region-content">
+                                        <div class="stack-frame" id="stackFrame">
+                                            <div class="stack-frame-placeholder">
+                                                <p>方法执行时创建栈帧</p>
+                                                <p class="frame-info">包含：局部变量表、操作数栈、动态链接、方法出口</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 本地方法栈 -->
+                                <div class="memory-region native-area" id="nativeArea">
+                                    <div class="region-header">
+                                        <h3>本地方法栈 (Native Stack)</h3>
+                                        <div class="region-status">
+                                            <span class="status-indicator normal"></span>
+                                            <span>正常</span>
+                                        </div>
+                                    </div>
+                                    <div class="region-content">
+                                        <div class="native-frame" id="nativeFrame">
+                                            <div class="native-frame-placeholder">
+                                                <p>本地方法执行时创建栈帧</p>
+                                                <p class="frame-info">服务于Native方法（如JNI调用）</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 程序计数器 -->
+                                <div class="memory-region pc-area" id="pcArea">
+                                    <div class="region-header">
+                                        <h3>程序计数器 (PC Register)</h3>
+                                        <div class="region-status">
+                                            <span class="status-indicator normal"></span>
+                                            <span>正常</span>
+                                        </div>
+                                    </div>
+                                    <div class="region-content">
+                                        <div class="pc-counter" id="pcCounter">0</div>
+                                        <div class="pc-info">
+                                            <p>记录当前线程执行位置</p>
+                                            <p class="counter-info">字节码指令地址</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 学习提示区域 -->
+                        <div class="learning-tips-panel">
+                            <h3>学习提示</h3>
+                            <div class="tips-grid">
+                                <div class="tip-item">
+                                    <span class="tip-icon">💡</span>
+                                    <span class="tip-text">点击对象查看详细信息</span>
+                                </div>
+                                <div class="tip-item">
+                                    <span class="tip-icon">🚀</span>
+                                    <span class="tip-text">使用单步执行深入理解每个步骤</span>
+                                </div>
+                                <div class="tip-item">
+                                    <span class="tip-icon">📊</span>
+                                    <span class="tip-text">观察内存使用变化</span>
+                                </div>
+                                <div class="tip-item">
+                                    <span class="tip-icon">🔄</span>
+                                    <span class="tip-text">注意对象在不同区域的流转</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="right-panel">
+                    <div class="info-panel">
+                        <div class="status-bar">
+                            <span id="status">就绪</span>
+                            <span id="stepCounter">步骤: 0</span>
+                        </div>
+                        <div class="description">
+                            <h3>当前状态说明</h3>
+                            <p id="currentDescription">点击"开始演示"按钮开始学习JVM内存模型的工作原理。</p>
+                        </div>
+                    </div>
+                    
+                    <div class="console-log">
+                        <h3>执行日志</h3>
+                        <div class="log-content" id="consoleLog">
+                            <div class="log-entry">系统就绪，等待开始演示...</div>
+                        </div>
+                    </div>
+                    
+                    <!-- 对象流转可视化区域 -->
+                    <div class="object-flow-container">
+                        <div class="flow-header">
+                            <h4>对象流转可视化</h4>
+                            <p class="flow-description">展示对象在不同内存区域间的流转过程</p>
+                        </div>
+                        <div class="flow-visualization" id="flowVisualization">
+                            <svg id="objectFlow" width="100%" height="200"></svg>
+                        </div>
+                    </div>
+                    
+                    <div class="memory-stats-panel">
+                        <h3>内存使用统计</h3>
+                        <div class="stats-grid">
+                            <div class="stat-item">
+                                <span class="stat-label">Eden区:</span>
+                                <span class="stat-value" id="edenUsage">0%</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-label">Survivor 0:</span>
+                                <span class="stat-value" id="survivor0Usage">0%</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-label">Survivor 1:</span>
+                                <span class="stat-value" id="survivor1Usage">0%</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-label">老年代:</span>
+                                <span class="stat-value" id="oldUsage">0%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2026 JVM内存模型交互式学习工具</p>
+        </footer>
+    </div>
+
+    <!-- 帮助模态框 -->
+    <div id="helpModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>JVM内存模型学习指南</h2>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="help-section">
+                    <h3>基本概念</h3>
+                    <p>Java虚拟机（JVM）内存模型分为以下几个主要区域：</p>
+                    <ul>
+                        <li><strong>线程共享区域</strong>：所有线程共同访问，生命周期与JVM一致</li>
+                        <li><strong>线程私有区域</strong>：每个线程独立拥有，线程创建时创建，线程结束时销毁</li>
+                    </ul>
+                </div>
+
+                <div class="help-section">
+                    <h3>线程共享区域详解</h3>
+                    <ul>
+                        <li><strong>堆内存（Heap）</strong>：存储对象实例，垃圾收集器的主要工作区域
+                            <ul>
+                                <li><strong>年轻代</strong>：包括Eden区（80%）和两个Survivor区（各10%），存放新创建的对象</li>
+                                <li><strong>老年代</strong>：存放长期存活的对象</li>
+                            </ul>
+                        </li>
+                        <li><strong>方法区（Method Area）</strong>：存储类信息、常量、静态变量、JIT编译后的代码等
+                            <ul>
+                                <li><strong>JDK7及以前</strong>：使用永久代（PermGen）</li>
+                                <li><strong>JDK8+</strong>：使用元空间（Metaspace），使用本地内存</li>
+                            </ul>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="help-section">
+                    <h3>线程私有区域详解</h3>
+                    <ul>
+                        <li><strong>虚拟机栈（VM Stack）</strong>：存储栈帧，每个方法调用创建一个栈帧
+                            <ul>
+                                <li>局部变量表：存储方法参数和局部变量</li>
+                                <li>操作数栈：用于方法执行过程中的运算</li>
+                                <li>动态链接：指向运行时常量池的方法引用</li>
+                                <li>方法出口：方法返回地址</li>
+                            </ul>
+                        </li>
+                        <li><strong>本地方法栈（Native Stack）</strong>：支持本地方法执行，服务于JNI调用</li>
+                        <li><strong>程序计数器（PC Register）</strong>：记录当前线程执行位置，字节码指令地址</li>
+                    </ul>
+                </div>
+
+                <div class="help-section">
+                    <h3>垃圾回收机制</h3>
+                    <ul>
+                        <li><strong>Minor GC</strong>：发生在年轻代的垃圾回收，频率高，速度快</li>
+                        <li><strong>Major GC</strong>：发生在老年代的垃圾回收</li>
+                        <li><strong>Full GC</strong>：同时收集年轻代和老年代，会导致STW（Stop-The-World）</li>
+                    </ul>
+                </div>
+
+                <div class="help-section">
+                    <h3>对象生命周期</h3>
+                    <ol>
+                        <li>对象创建 → Eden区</li>
+                        <li>Minor GC → 存活对象移至Survivor区</li>
+                        <li>多次Minor GC → 对象年龄增长</li>
+                        <li>年龄达到阈值（默认15）→ 晋升至老年代</li>
+                        <li>对象不再被引用 → 等待垃圾回收</li>
+                    </ol>
+                </div>
+
+                <div class="help-section">
+                    <h3>使用指南</h3>
+                    <ul>
+                        <li>点击"开始演示"按钮开始自动演示</li>
+                        <li>使用"单步执行"按钮逐步查看每个步骤</li>
+                        <li>使用速度滑块调整演示速度</li>
+                        <li>使用内存区域选择器查看特定区域</li>
+                        <li>观察对象在不同内存区域的流转过程</li>
+                        <li>查看内存使用统计信息</li>
+                        <li>点击对象查看详细信息</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/main.js"></script>
+</body>
+</html>
